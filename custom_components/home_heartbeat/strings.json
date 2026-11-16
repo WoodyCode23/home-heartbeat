@@ -1,0 +1,77 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home Heartbeat",
+        "description": "Home Assistant checks in with an outside watcher once a minute. If the check-ins stop (power cut, internet, router, or Home Assistant itself), the watcher sends you a message, and another when it is back. No account needed. A test message is sent when you press Submit.",
+        "data": {
+          "home_name": "Name of this home",
+          "channel_type": "Send alerts to",
+          "destination": "Discord webhook address, or ntfy topic",
+          "grace_minutes": "Alert after this many quiet minutes",
+          "invite_key": "Invite key",
+          "server": "Watcher service address"
+        },
+        "data_description": {
+          "home_name": "Shown in the messages, for example \"Wood House is unreachable\".",
+          "destination": "Discord: in your server, Edit channel, Integrations, Webhooks, New webhook, Copy webhook URL. ntfy: install the ntfy app, subscribe to a topic name only you would guess, and type that name here.",
+          "grace_minutes": "Restarts and short blips are shorter than this, so they stay quiet.",
+          "invite_key": "Only needed while sign-ups are by invitation.",
+          "server": "Change this only if you run your own watcher service."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The watcher service could not be reached. Check the internet connection and try again.",
+      "bad_destination": "That is not a Discord webhook address or a usable ntfy topic (8 to 64 letters, digits, dashes or underscores).",
+      "invite_needed": "Sign-ups are by invitation for now. Enter a valid invite key.",
+      "slow_down": "Too many tries. Wait an hour and try again.",
+      "full": "The service has no free places right now. Try again later.",
+      "unknown": "The watcher service refused the request."
+    },
+    "abort": {
+      "single_instance_allowed": "Already set up. Open it and choose Configure to change it."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Home Heartbeat settings",
+        "description": "A test message is sent when you press Submit.",
+        "data": {
+          "home_name": "Name of this home",
+          "channel_type": "Send alerts to",
+          "destination": "Discord webhook address, or ntfy topic",
+          "grace_minutes": "Alert after this many quiet minutes"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The watcher service could not be reached. Check the internet connection and try again.",
+      "bad_destination": "That is not a Discord webhook address or a usable ntfy topic (8 to 64 letters, digits, dashes or underscores).",
+      "invite_needed": "Sign-ups are by invitation for now.",
+      "slow_down": "Too many tries. Wait an hour and try again.",
+      "full": "The service has no free places right now. Try again later.",
+      "unknown": "The watcher service refused the request."
+    }
+  },
+  "selector": {
+    "channel_type": {
+      "options": {
+        "discord": "A Discord channel (webhook)",
+        "ntfy": "My phone, with the free ntfy app"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "watcher_connected": { "name": "Watcher connected" }
+    },
+    "sensor": {
+      "last_check_in": { "name": "Last check-in" }
+    },
+    "button": {
+      "send_test_alert": { "name": "Send test alert" }
+    }
+  }
+}
