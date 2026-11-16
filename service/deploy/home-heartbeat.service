@@ -1,0 +1,30 @@
+[Unit]
+Description=Home Heartbeat watcher service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=heartbeat
+Group=heartbeat
+WorkingDirectory=/opt/home-heartbeat
+EnvironmentFile=/etc/home-heartbeat.env
+Environment=HEARTBEAT_DB=/var/lib/home-heartbeat/heartbeat.db
+ExecStart=/usr/bin/node --no-warnings /opt/home-heartbeat/src/server.js
+Restart=always
+RestartSec=5
+
+# It only needs its own data folder and outbound HTTPS.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/home-heartbeat
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryMax=256M
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target
