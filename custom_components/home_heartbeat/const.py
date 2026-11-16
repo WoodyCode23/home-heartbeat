@@ -7,8 +7,8 @@ DOMAIN = "home_heartbeat"
 # integration does not change it. The watcher uses it to tell a restart from a lost connection.
 PROCESS_STARTED_MS = int(time.time() * 1000)
 
-# TODO(launch): replace with the service's own address once it has one.
-DEFAULT_SERVER = "https://osrsgo.woodlinetechnologies.com/heartbeat"
+# The hosted watcher. Self-hosters change it in the setup form (Advanced mode).
+DEFAULT_SERVER = "https://heartbeat.woodlinetechnologies.com"
 
 BEAT_INTERVAL_SECONDS = 60
 
