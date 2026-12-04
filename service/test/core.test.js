@@ -312,6 +312,39 @@ test('helpers', () => {
   assert.equal(span(72 * 60 * MIN), '3 days');
 });
 
+test('usage totals: homes by state, sign-ups, outages and messages sent; nothing about any one home', async () => {
+  const { core, clock } = setup();
+  const a = monitor(core);
+  const b = monitor(core);
+  core.register({ name: 'Never set up' });
+  core.beat(core.auth(a), {});
+  core.beat(core.auth(b), {});
+  clock.advance(4 * MIN);
+  core.beat(core.auth(a), {});
+  clock.advance(2 * MIN);
+  assert.equal(core.sweep(), 1); // b went quiet
+  assert.equal((await drain(core)).length, 1);
+  assert.deepEqual(core.stats(), {
+    homes: 3,
+    checking_in: 1,
+    unreachable: 1,
+    never_checked_in: 1,
+    new_7d: 3,
+    places: 5000,
+    signups_total: 3,
+    outages_total: 1,
+    messages_sent_total: 1,
+    messages_waiting: 0,
+  });
+  core.remove(core.auth(b));
+  clock.advance(8 * 24 * 60 * MIN);
+  const after = core.stats();
+  assert.equal(after.homes, 2);
+  assert.equal(after.new_7d, 0);
+  assert.equal(after.signups_total, 3); // a total, so leaving does not lower it
+  assert.ok(!JSON.stringify(after).includes('Wood House'));
+});
+
 // ---------- over HTTP ----------
 
 async function withServer(options, run) {
@@ -375,5 +408,21 @@ test('http: sign-ups are limited per address, and can be closed behind a key', a
     assert.equal((await call('POST', '/v1/monitors', {})).status, 403);
     assert.equal((await call('POST', '/v1/monitors', {}, { 'X-Registration-Key': 'wrong-key!' })).status, 403);
     assert.equal((await call('POST', '/v1/monitors', {}, { 'X-Registration-Key': 'let-me-in' })).status, 201);
+  });
+});
+
+test('http: usage totals do not exist without a key, and need the right key when one is set', async () => {
+  await withServer({}, async (call) => {
+    assert.equal((await call('GET', '/v1/stats')).status, 404);
+    assert.equal((await call('GET', '/v1/stats', undefined, { 'X-Stats-Key': '' })).status, 404);
+  });
+  await withServer({ statsKey: 'operator-only-key' }, async (call) => {
+    assert.equal((await call('GET', '/v1/stats')).status, 403);
+    assert.equal((await call('GET', '/v1/stats', undefined, { 'X-Stats-Key': 'operator-only-kez' })).status, 403);
+    await call('POST', '/v1/monitors', {});
+    const ok = await call('GET', '/v1/stats', undefined, { 'X-Stats-Key': 'operator-only-key' });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.homes, 1);
+    assert.equal(ok.body.signups_total, 1);
   });
 });

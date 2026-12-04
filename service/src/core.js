@@ -99,7 +99,38 @@ class Core {
         attempts INTEGER NOT NULL DEFAULT 0,
         next_try INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS counters (
+        name TEXT PRIMARY KEY,
+        value INTEGER NOT NULL
+      );
     `);
+  }
+
+  _bump(name, by = 1) {
+    this.db
+      .prepare('INSERT INTO counters (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = value + excluded.value')
+      .run(name, by);
+  }
+
+  // Totals for the operator: how much the service is used. Numbers only, nothing about any one home.
+  stats() {
+    const now = this.now();
+    const one = (sql, ...args) => this.db.prepare(sql).get(...args).n;
+    const counters = Object.fromEntries(
+      this.db.prepare('SELECT name, value FROM counters').all().map((row) => [row.name, row.value])
+    );
+    return {
+      homes: this.count(),
+      checking_in: one("SELECT COUNT(*) AS n FROM monitors WHERE state = 'up'"),
+      unreachable: one("SELECT COUNT(*) AS n FROM monitors WHERE state = 'down'"),
+      never_checked_in: one("SELECT COUNT(*) AS n FROM monitors WHERE state = 'new'"),
+      new_7d: one('SELECT COUNT(*) AS n FROM monitors WHERE created_at > ?', now - 7 * 86400000),
+      places: this.maxMonitors,
+      signups_total: counters.signups || 0,
+      outages_total: counters.outages || 0,
+      messages_sent_total: counters.messages_sent || 0,
+      messages_waiting: this.pending(),
+    };
   }
 
   count() {
@@ -116,6 +147,7 @@ class Core {
          VALUES (?, ?, ?, ?, ?, '[]', ?, 'new')`
       )
       .run(id, hash(token), cleanName(name), cleanTz(tz), LIMITS.graceDefault, this.now());
+    this._bump('signups');
     return { id, token };
   }
 
@@ -233,6 +265,7 @@ class Core {
           `It last checked in at ${clock(row.last_beat, m.tz)}. That means a power cut, the internet, ` +
           'the router, or Home Assistant itself. You will get a message when it is back.',
       });
+      this._bump('outages');
       marked += 1;
     }
     return marked;
@@ -279,6 +312,7 @@ class Core {
         else later.run(attempts, this.now() + 15000 * 2 ** attempts, row.id);
       }
     }
+    if (sent) this._bump('messages_sent', sent);
     return sent;
   }
 
