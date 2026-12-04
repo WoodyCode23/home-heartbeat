@@ -15,6 +15,11 @@ if [ ! -f /etc/home-heartbeat.env ]; then
   chmod 640 /etc/home-heartbeat.env
   echo "created /etc/home-heartbeat.env (invite-only)"
 fi
+# Usage totals (GET /v1/stats) are readable only with this key; added once to older installs.
+if ! grep -q '^HEARTBEAT_STATS_KEY=' /etc/home-heartbeat.env; then
+  printf 'HEARTBEAT_STATS_KEY=%s\n' "$(openssl rand -hex 24)" >> /etc/home-heartbeat.env
+  echo "added a stats key to /etc/home-heartbeat.env"
+fi
 install -o root -g root -m 644 deploy/home-heartbeat.service /etc/systemd/system/home-heartbeat.service
 systemctl daemon-reload
 systemctl enable -q home-heartbeat

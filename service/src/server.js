@@ -7,6 +7,7 @@
 //   POST   /v1/test                             -> sends a test message
 //   DELETE /v1/monitor                          -> forgets everything about the monitor
 //   GET    /healthz
+//   GET    /v1/stats                            -> usage totals for the operator (X-Stats-Key; off unless a key is set)
 //
 // Nothing here logs tokens, webhook addresses or topics.
 'use strict';
@@ -17,7 +18,7 @@ const { send } = require('./channels');
 
 const MAX_BODY = 8192;
 
-function createApp({ core, registrationKey = '', registrationsPerHour = 5, now = () => Date.now() }) {
+function createApp({ core, registrationKey = '', statsKey = '', registrationsPerHour = 5, now = () => Date.now() }) {
   const registrations = new Map(); // address -> times
 
   function allowRegistration(address) {
@@ -30,16 +31,24 @@ function createApp({ core, registrationKey = '', registrationsPerHour = 5, now =
     return true;
   }
 
-  function keyOk(given) {
-    if (!registrationKey) return true;
+  function same(given, expected) {
     const a = Buffer.from(String(given || ''));
-    const b = Buffer.from(registrationKey);
+    const b = Buffer.from(expected);
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
+
+  const keyOk = (given) => !registrationKey || same(given, registrationKey);
 
   // Returns [status, body].
   function route(method, path, headers, body, address) {
     if (method === 'GET' && path === '/healthz') return [200, { ok: true }];
+
+    if (method === 'GET' && path === '/v1/stats') {
+      // Without a key set the address does not exist; with one, only the key holder gets numbers.
+      if (!statsKey) throw new ApiError(404, 'not_found', 'No such address');
+      if (!same(headers['x-stats-key'], statsKey)) throw new ApiError(403, 'forbidden', 'Wrong or missing key');
+      return [200, core.stats()];
+    }
 
     if (method === 'POST' && path === '/v1/monitors') {
       if (!keyOk(headers['x-registration-key'])) {
@@ -115,7 +124,11 @@ function main() {
     dbPath: env.HEARTBEAT_DB || './heartbeat.db',
     maxMonitors: Number(env.HEARTBEAT_MAX_MONITORS || 5000),
   });
-  const app = createApp({ core, registrationKey: env.HEARTBEAT_REGISTRATION_KEY || '' });
+  const app = createApp({
+    core,
+    registrationKey: env.HEARTBEAT_REGISTRATION_KEY || '',
+    statsKey: env.HEARTBEAT_STATS_KEY || '',
+  });
   const port = Number(env.HEARTBEAT_PORT || 5180);
   http.createServer(app).listen(port, '127.0.0.1', () => {
     console.log(

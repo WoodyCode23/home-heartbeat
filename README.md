@@ -54,6 +54,8 @@ The name you typed, your time zone (to show local times), where to send alerts, 
 
 The service is in [`service/`](service) and has no dependencies beyond Node 22. Run `node src/server.js` behind a web server with HTTPS, then turn on Advanced mode in Home Assistant and enter its address when you add the integration.
 
+To see how much your watcher is used, set `HEARTBEAT_STATS_KEY` and read `GET /v1/stats` with the header `X-Stats-Key`. It returns totals only (homes signed up, checking in, unreachable, messages sent), never anything about one home. Without the key set, that address does not exist.
+
 ## Development
 
 ```
